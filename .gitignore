@@ -1,0 +1,49 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+bin/
+lib/
+include/
+
+# Python cache & build files
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Node.js
+**/node_modules/
+.npm
+npm-debug.log*
+
+# Next.js build files
+**/frontend/.next/
+**/frontend/out/
+**/frontend/tsconfig.tsbuildinfo
+
+# SQLite Database
+*.db
+*.sqlite
+*.sqlite3
+trip_planner.db
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+**/.env*
+!**/.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Debug & Temporary Assets
+debug_receipt.png
+debug_receipt_enhanced.png
