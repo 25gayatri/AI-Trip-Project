@@ -50,9 +50,12 @@ app = FastAPI(
 )
 
 # Configure CORS
+cors_origins_str = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000")
+cors_origins = [origin.strip() for origin in cors_origins_str.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:8000"],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -157,6 +160,19 @@ def run_whisper_startup_test():
 
 # Startup verification function
 def run_startup_validation():
+    if os.environ.get("RENDER") == "true":
+        print("\n==================================================")
+        print("RUNNING BACKEND STARTUP VALIDATION (RENDER CLOUD)")
+        print("==================================================")
+        print("Detected Render environment. Skipping local heavy checks (Torch, Whisper, Ollama) to save memory.")
+        try:
+            with engine.connect() as conn:
+                print(f"Database: Connected successfully (Dialect: {engine.dialect.name}) - OK")
+        except Exception as db_err:
+            print(f"Database connection warning/error: {db_err}")
+        print("==================================================\n")
+        return
+
     print("\n==================================================")
     print("RUNNING BACKEND STARTUP VALIDATION")
     print("==================================================")
@@ -330,6 +346,34 @@ async def health_endpoint(db: Session = Depends(get_db)):
     except Exception as e:
         health_status["database"] = f"failed: {str(e)}"
         is_healthy = False
+
+    # If running on Render, skip/mark local services as optional
+    if os.environ.get("RENDER") == "true":
+        health_status["mode"] = "render-cloud"
+        health_status["whisper"] = "skipped (cloud mode)"
+        health_status["torch"] = "skipped (cloud mode)"
+        health_status["ffmpeg"] = "skipped (cloud mode)"
+        health_status["ollama"] = "skipped (cloud mode)"
+        # Still check Gemini as it's the cloud AI provider
+        if settings.GEMINI_API_KEY:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models?key={settings.GEMINI_API_KEY}"
+                async with httpx.AsyncClient(timeout=2.0) as client:
+                    response = await client.get(url)
+                    if response.status_code == 200:
+                        health_status["gemini"] = "available"
+                    else:
+                        health_status["gemini"] = f"failed: Status code {response.status_code}"
+                        is_healthy = False
+            except Exception as e:
+                health_status["gemini"] = f"failed: {str(e)}"
+                is_healthy = False
+        else:
+            health_status["gemini"] = "failed: API key missing"
+            is_healthy = False
+
+        status_code = 200 if is_healthy else 503
+        return JSONResponse(status_code=status_code, content=health_status)
 
     # 3. Whisper
     try:
